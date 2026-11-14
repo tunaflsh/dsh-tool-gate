@@ -32,7 +32,7 @@ const KNOWN = new Set([
 const config = normalizeConfig({
   disabledByDefault: ['web', 'global_todo_add'],
   permissionPresets: {
-    'custom-preset': { enable: ['web'], disable: ['mcp:other'] },
+    'custom-preset': { enable: ['web'], disable: ['mcp__other__only'] },
   },
 })
 
@@ -46,7 +46,7 @@ test('normalizeConfig keeps only user-supplied lists', () => {
   assert.deepEqual(config.disabledByDefault, ['web', 'global_todo_add'])
   assert.deepEqual([...config.presetOverrides.keys()], ['custom-preset'])
   assert.deepEqual(config.presetOverrides.get('custom-preset').enable, ['web'])
-  assert.deepEqual(config.presetOverrides.get('custom-preset').disable, ['mcp:other'])
+  assert.deepEqual(config.presetOverrides.get('custom-preset').disable, ['mcp__other__only'])
 })
 
 test('normalizeConfig tolerates missing and malformed fields', () => {
@@ -59,13 +59,16 @@ test('normalizeConfig tolerates missing and malformed fields', () => {
 
 test('deriveAutoGroups groups shared namespaces and MCP servers', () => {
   const groups = deriveAutoGroups(KNOWN)
-  assert.deepEqual([...groups.keys()], ['global_todo', 'mcp:cua-driver', 'mcp:other', 'web'])
+  assert.deepEqual([...groups.keys()], ['global_todo', 'mcp', 'web'])
   assert.deepEqual([...groups.get('web')], ['web_fetch', 'web_search'])
   assert.deepEqual([...groups.get('global_todo')], ['global_todo_add', 'global_todo_capture', 'global_todo_list'])
-  assert.deepEqual([...groups.get('mcp:cua-driver')], ['mcp__cua-driver__click', 'mcp__cua-driver__get_screen_size'])
-  // A single MCP server tool still forms a server group; single-tool
-  // non-MCP prefixes do not.
-  assert.deepEqual([...groups.get('mcp:other')], ['mcp__other__only'])
+  // MCP names are not special-cased: every server lands in the same `mcp`
+  // bucket, exactly like any other `_`-delimited namespace.
+  assert.deepEqual([...groups.get('mcp')], [
+    'mcp__cua-driver__click',
+    'mcp__cua-driver__get_screen_size',
+    'mcp__other__only',
+  ])
   assert.equal(groups.has('todo'), false)
   assert.equal(groups.has('read'), false)
 })
@@ -84,8 +87,8 @@ test('a real tool name shadows a same-named auto group', () => {
 
 test('expandNames expands auto groups and keeps individual tools', () => {
   assert.deepEqual(
-    [...expandNames(['web', 'bash', 'mcp:cua-driver', 'nope'], KNOWN)].sort(),
-    ['bash', 'mcp__cua-driver__click', 'mcp__cua-driver__get_screen_size', 'nope', 'web_fetch', 'web_search'],
+    [...expandNames(['web', 'bash', 'mcp', 'nope'], KNOWN)].sort(),
+    ['bash', 'mcp__cua-driver__click', 'mcp__cua-driver__get_screen_size', 'mcp__other__only', 'nope', 'web_fetch', 'web_search'],
   )
 })
 
@@ -107,7 +110,7 @@ test('durable operations replay in order, with the latest action winning', () =>
   const operations = [
     { action: 'enable', names: ['global_todo_add'] },
     { action: 'disable', names: ['web_search'] },
-    { action: 'enable', names: ['mcp:other'] },
+    { action: 'enable', names: ['mcp__other__only'] },
   ]
   const overrides = replayOperations(operations, KNOWN)
   assert.deepEqual(
@@ -197,7 +200,7 @@ test('describeGroups reports on, off and partial states', () => {
   assert.equal(groups.web.toolCount, 2)
   assert.equal(groups.web.disabledCount, 2)
   assert.equal(groups.global_todo.state, 'partial')
-  assert.equal(groups['mcp:cua-driver'].state, 'on')
+  assert.equal(groups.mcp.state, 'on')
 })
 
 test('summarizeAction names the affected scope and preset', () => {

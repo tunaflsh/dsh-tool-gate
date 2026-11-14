@@ -33,16 +33,17 @@ from the model's tool set.
 
 There is no group configuration. Groups are derived from the current tool names:
 
-- `mcp__<server>__<tool>` → `mcp:<server>` (for example
-  `mcp__cua-driver__click` → `mcp:cua-driver`). A server group exists even with
-  one tool.
-- Other tools → one group per first-`_`-segment bucket, named by the bucket's
-  longest common prefix: `nb_add_cell`/`nb_kernel_list`/`nb_run_cell` → `nb`,
-  `global_todo_add`/`global_todo_list` → `global_todo`,
-  `web_search`/`web_fetch` → `web`. A bucket never nests, so a group covers its
-  whole bucket. A bucket with one tool (`bash`, `todo_write`) stays individual,
-  and a bucket whose name would collide with a real tool (`read_*` versus the
-  `read` tool) stays individual.
+- Every tool uses the same rule: one group per first-`_`-segment bucket, named
+  by the bucket's longest common prefix. `nb_add_cell`/`nb_kernel_list`/
+  `nb_run_cell` → `nb`; `global_todo_add`/`global_todo_list` → `global_todo`;
+  `web_search`/`web_fetch` → `web`.
+- MCP names get no special case. All `mcp__*` tools share the `mcp` bucket, and
+  the group name is that bucket's common prefix: `mcp` when several servers are
+  present, or `mcp__cua-driver` when the bucket is one server's tools. Use exact
+  tool names to gate a single server or tool.
+- A bucket never nests, so a group covers its whole bucket. A bucket with one
+  tool (`bash`, `todo_write`) stays individual, and a bucket whose name would
+  collide with a real tool (`read_*` versus the `read` tool) stays individual.
 
 Run `/tool-gate list` to see the derived groups, or `/tool-gate tools` to see
 every tool name. **Individual tools always work**, with or without a group:
@@ -60,7 +61,7 @@ practice namespaces mirror plugins, and individual names cover the rest.
 /tool-gate tools
 /tool-gate disable web
 /tool-gate disable web_search
-/tool-gate disable mcp:cua-driver, read
+/tool-gate disable mcp__cua-driver__click, read
 /tool-gate enable web
 /tool-gate reset
 ```
@@ -114,7 +115,7 @@ the bundle inserted:
 - id: tool-gate
   config:
     disabledByDefault:
-      - mcp:cua-driver    # auto group
+      - mcp               # auto group (all MCP tools)
       - web               # auto group
       - read              # individual tool
     permissionPresets:
