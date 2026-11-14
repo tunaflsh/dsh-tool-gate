@@ -19,6 +19,8 @@ Installing it changes nothing until you configure it.
 - **Permission-preset exceptions** — a configured preset name (for example
   `custom-preset`) can reveal tools hidden by the defaults. Selecting it with
   `/permission custom-preset` re-applies the gate for that session.
+- **Subagent inheritance** — a subagent starts from its parent's current hidden
+  set; nested children inherit through each parent.
 - **Model transparency** — there is no `tool_gate` tool and no system-prompt
   section. The command runtime executes `/tool-gate` against the receiving agent
   without sending it to the model. The model simply stops or starts seeing the
@@ -214,6 +216,31 @@ has its operation removed from the durable list, so a typo does not persist. A
 group name is resolved against the tool set current at replay time; if plugins
 changed between sessions, the effective tool set can differ from the original
 command. `/tool-gate reset` clears the operation list for that session.
+
+## Subagents
+
+When a subagent session is created, the gate gives it the parent's **effective
+hidden set**:
+
+- **Live parent** — reads the parent's current restriction (configuration,
+  permission preset, and recorded `/tool-gate` operations).
+- **Parent agent already offline** — if its session is still readable, replays
+  the parent's preset and recorded operations.
+- **Nested subagents** — inherit through their immediate parent, so the chain
+  keeps the root's restrictions.
+- **Ordinary forks do not inherit** — only sessions whose header says
+  `origin: "subagent"` inherit; a fork that merely carries `parentSession`
+  metadata does not.
+
+The child's own configured defaults are not recomputed over the inherited set;
+its own `/tool-gate` operations, if any, still layer on top. Inheritance is a
+snapshot at child creation: later changes to the parent do not rewrite already
+running children.
+
+If neither the parent agent nor its session is available, the child falls back
+to the configured defaults. The gate can only hide tool names it knows the
+parent hid; tools that exist only in the child's own preset composition are not
+inferred.
 
 ## Limitations
 
