@@ -140,3 +140,22 @@ test('unknown names and actions fail with a human-readable error', () => {
   assert.equal(badAction.kind, 'error')
   assert.match(badAction.text, /unknown action "frobnicate"/)
 })
+
+test('an empty config hides nothing and lists gatable tools', () => {
+  const gate = harness({})
+  assert.deepEqual([...gate.hidden], [])
+
+  const list = run(gate, 'list')
+  assert.equal(list.kind, 'success')
+  assert.match(list.text, /0 hidden/)
+
+  const tools = run(gate, 'tools')
+  assert.equal(tools.kind, 'success')
+  assert.match(tools.text, /Gatable tools \(4\)/)
+  assert.match(tools.text, /bash/)
+  assert.match(tools.text, /web_search/)
+
+  const disabled = run(gate, 'disable bash')
+  assert.equal(disabled.kind, 'success')
+  assert.deepEqual([...gate.hidden], ['bash'])
+})

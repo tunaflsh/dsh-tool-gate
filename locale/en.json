@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Tool gate",
-    "description": "Hide plugin capabilities per agent session without giving the model a control. Set defaults and permission-preset exceptions in the plugin config, then change the current session with the human-only /tool-gate command; the model only sees the resulting tool schemas."
+    "description": "Hide plugin capabilities per agent session without giving the model a control. The bundle ships with no defaults: configure groups, defaults, and permission-preset exceptions in your profile patch, then change the current session with the human-only /tool-gate command. The model only sees the resulting tool schemas."
   }
 }

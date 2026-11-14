@@ -5,16 +5,19 @@ capabilities from one agent session and **adds no model-facing tool**: the model
 only sees the resulting tool schemas. You control the gate with the
 `/tool-gate` command and the plugin configuration.
 
+The bundle ships with **no defaults** — no groups, no hidden tools, no preset
+exceptions. Installing it changes nothing until you configure it.
+
 ## What it does
 
-- **Defaults** — tools (or named plugin groups) listed in `disabledByDefault`
-  are hidden from every new session.
+- **Configured defaults** — tools (or named plugin groups) listed in
+  `disabledByDefault` are hidden from every new session.
 - **Per-session toggles** — `/tool-gate` changes the calling session only.
   `enable`, `disable` and `reset` never affect other sessions, and a new session
   starts from the configured defaults again.
-- **Permission-preset exceptions** — a configured preset such as
-  `custom-preset` can enable plugins over the defaults. Selecting it with
-  `/permission custom-preset` re-applies the gate for that session.
+- **Permission-preset exceptions** — a configured preset name (for example
+  `custom-preset`) can enable or disable tools over the defaults. Selecting it
+  with `/permission custom-preset` re-applies the gate for that session.
 - **Model transparency** — there is no `tool_gate` tool and no system-prompt
   section. The command runtime executes `/tool-gate` against the receiving agent
   without sending it to the model. The model simply stops or starts seeing the
@@ -30,6 +33,7 @@ from the model's tool set.
 ```
 /tool-gate
 /tool-gate list
+/tool-gate tools
 /tool-gate disable browser
 /tool-gate disable web_search
 /tool-gate enable browser
@@ -39,6 +43,8 @@ from the model's tool set.
 - Bare `/tool-gate` is the same as `list`: it shows the configured groups, the
   effectively hidden tools, the current permission preset and this session's
   overrides.
+- `/tool-gate tools` lists every tool name this session can gate. Use it to find
+  names for `disabledByDefault`.
 - `names` accepts configured plugin-group names and individual tool names.
 - `/tool-gate help` prints the usage block.
 - The command is human-only: the agent has no tool that can call it, and the
@@ -48,7 +54,7 @@ from the model's tool set.
 
 Install this directory as a local bundle with **Plugins → Add plugin** or with
 `plugin_manager` `action: install_bundle` and this absolute directory as the
-target. The bundle patch only inserts the `tool-gate` row.
+target. The bundle patch only inserts the `tool-gate` row; it carries no config.
 
 ### Safe installation
 
@@ -70,36 +76,45 @@ need only a plugin reload or restart, never another `install_bundle` call.
 
 ## Configuration
 
-The defaults live in this bundle's `cordis.patch.yml`:
+Put your configuration in the **profile patch**:
 
-```yaml
-- insert:
-    - id: tool-gate
-      name: dsh-tool-gate
-      config:
-        plugins:
-          browser:
-            title: Web browsing
-            tools:
-              - web_search
-              - web_fetch
-        disabledByDefault:
-          - browser
-        permissionPresets:
-          custom-preset:
-            enable:
-              - browser
+```
+$DSH_PROFILE_DIR/cordis.patch.yml
 ```
 
-To change the profile's values, override the same row id in
-`$DSH_PROFILE_DIR/cordis.patch.yml`. A Loader patch replaces `config` wholesale,
-so restate every field you keep:
+On this Desktop profile that is
+`~/.config/dsh/profiles/desktop/cordis.patch.yml`. Add a row targeting the id
+the bundle inserted:
 
 ```yaml
 - id: tool-gate
   config:
-    # ...
+    plugins:
+      browser:
+        title: Web browsing
+        description: Search the web and fetch pages.
+        tools:
+          - web_search
+          - web_fetch
+    disabledByDefault:
+      - browser
+    permissionPresets:
+      custom-preset:
+        enable:
+          - browser
 ```
+
+Why the profile patch? Loader layers are applied in order: bundle patches first,
+then your profile patch. A patch with an `id` and no `insert` targets that row,
+and its `config` is replaced **wholesale** — it is not deep-merged. Put every
+field you want on the row in that one block. The `id` must be exactly
+`tool-gate`; the `name` does not need restating.
+
+You can also edit this package's own `cordis.patch.yml`, but that is the
+shipped default and a profile override would still win. Use the profile patch
+for your deployment.
+
+### Fields
 
 | Field | Default | Meaning |
 |---|---|---|
@@ -109,6 +124,19 @@ so restate every field you keep:
 
 `enable` removes names from the default hidden set; `disable` adds to it. A
 session's own `/tool-gate` calls layer on top of both.
+
+An empty or omitted field means “no groups”, “hide nothing”, or “no preset
+exceptions”. The gate is inert with an empty config.
+
+### Steps
+
+1. Run `/tool-gate tools` in the session whose tools you want to gate; note the
+   exact names (for example `web_search`, `bash`).
+2. Optionally group related tools under `plugins`, so you can toggle them with
+   one short name.
+3. Add the `- id: tool-gate` row to the profile's `cordis.patch.yml`.
+4. Save, then restart DeepSeek Harness (or the plugin) to compose the new
+   config. Run `/tool-gate list` to confirm.
 
 ## Permission presets
 
@@ -125,7 +153,7 @@ makes an install replace behavior instead of adding a plugin. To make
   config:
     defaultPreset: locked          # keep the profile's existing default
     presets:
-      # ...the profile's existing locked/bus/compute/read-only entries...
+      # ...the profile's existing entries...
       custom-preset:
         sandbox: workspace-write
         approval: ask
@@ -151,6 +179,8 @@ re-applies that preset's `enable`/`disable` exceptions for the session.
 - `custom` is the Harness's derived "not a preset" value and cannot be selected;
   `permissionPresets` keys must name configured presets (for example `locked`,
   `compute`, or a `custom-preset` entry you add).
+- `run_code` is the PTC transport name and cannot be gated by
+  `ctx.tools.restrict()`; gate its end-capability tools instead.
 
 ## Development
 

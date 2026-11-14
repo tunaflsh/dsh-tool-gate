@@ -1,31 +1,16 @@
 # dsh-tool-gate bundle patch.
 #
-# This patch only INSERTS the plugin's own row. It deliberately does not touch
+# This bundle ships NO gate configuration: no groups, no default-hidden tools,
+# no permission-preset exceptions. The gate is inert until you configure it.
+#
+# Put your configuration in the profile patch, not here:
+#   $DSH_PROFILE_DIR/cordis.patch.yml
+# with a row that targets this same id (see README.md for a full example).
+#
+# This patch only inserts the plugin's own row. It deliberately does not touch
 # shipped rows such as `permission`: a profile-level override has higher
 # priority, and rewriting another row's config makes an install replace package
 # behavior instead of merely adding a plugin.
-#
-# Plugin groups are the toggles a session sees. A bare tool name is also
-# accepted in these lists and by the `/tool-gate` command.
 - insert:
     - id: tool-gate
       name: dsh-tool-gate
-      config:
-        plugins:
-          browser:
-            title: Web browsing
-            description: Search the web and fetch pages.
-            tools:
-              - web_search
-              - web_fetch
-        # Hidden from every new session before that session changes anything.
-        disabledByDefault:
-          - browser
-        # Selecting a permission preset with `/permission <name>` applies its
-        # exception list over the defaults for that session. Key names are the
-        # names in the profile's `permission.presets` table; `custom-preset`
-        # here becomes active once the profile defines that preset.
-        permissionPresets:
-          custom-preset:
-            enable:
-              - browser
