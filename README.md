@@ -14,7 +14,8 @@ Installing it changes nothing until you configure it.
   `disabledByDefault` are hidden from every new session.
 - **Per-session toggles** — `/tool-gate` changes the calling session only.
   `enable`, `disable` and `reset` never affect other sessions, and a new session
-  starts from the configured defaults again.
+  starts from the configured defaults again. Toggles are durable for the
+  session: they survive resume, restart, and fork.
 - **Permission-preset exceptions** — a configured preset name (for example
   `custom-preset`) can enable or disable tools over the defaults. Selecting it
   with `/permission custom-preset` re-applies the gate for that session.
@@ -182,10 +183,30 @@ Use the same sandbox and approval bundle as an existing preset if you do not
 want a new security mode. `/permission <name>` then switches it, and the gate
 re-applies that preset's `enable`/`disable` exceptions for the session.
 
+## Durability
+
+Every accepted `enable`, `disable`, and `reset` is recorded in the session log
+as an ordinary `command/run` event. A host-only session projection (`toolGate`)
+folds those events into an operation list; the gate replays the list against the
+session's current tools whenever it applies a restriction.
+
+That gives the toggles the same lifetime as the session:
+
+- **Resume/restart:** the projection refolds the log, so the overrides return.
+- **Fork:** the copied event prefix carries the overrides into the child.
+- **Compaction:** command events are log-only and are not removed.
+
+The projection cache may checkpoint the folded state for faster cold reads, but
+the session log remains the source of truth. A command that reports an error
+has its operation removed from the durable list, so a typo does not persist. A
+group name is resolved against the tool set current at replay time; if plugins
+changed between sessions, the effective tool set can differ from the original
+command. `/tool-gate reset` clears the operation list for that session.
+
 ## Limitations
 
-- Toggles are in-memory per live agent session. A new session, a resumed session
-  after restart, or a plugin reload starts from the configured defaults.
+- A **new** session starts from the configured defaults; only commands recorded
+  in a session's own log restore custom toggles for it.
 - Only model-facing tools are hidden. Plugin services, UI contributions and
   prompt sections keep running.
 - Tools registered in the agent's own scope are exempt from

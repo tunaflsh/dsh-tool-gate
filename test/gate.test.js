@@ -2,13 +2,15 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import {
-  applyToggle,
+  applyGateCommandEvent,
   baseDisabledTools,
   deriveAutoGroups,
   describeGroups,
   effectiveDisabledTools,
   expandNames,
   normalizeConfig,
+  parseGateCommand,
+  replayOperations,
   resolveSelectors,
   summarizeAction,
 } from '../lib/gate.js'
@@ -101,18 +103,82 @@ test('a permission preset enables and disables over the defaults', () => {
   )
 })
 
-test('session toggles layer over defaults and preset exceptions', () => {
-  const session = state()
-  session.preset = 'custom-preset'
-  applyToggle(session, new Set(['global_todo_add']), true)
-  assert.deepEqual([...effectiveDisabledTools(config, session, KNOWN)].sort(), ['mcp__other__only'])
-  applyToggle(session, new Set(['web_search']), false)
+test('durable operations replay in order, with the latest action winning', () => {
+  const operations = [
+    { action: 'enable', names: ['global_todo_add'] },
+    { action: 'disable', names: ['web_search'] },
+    { action: 'enable', names: ['mcp:other'] },
+  ]
+  const overrides = replayOperations(operations, KNOWN)
   assert.deepEqual(
-    [...effectiveDisabledTools(config, session, KNOWN)].sort(),
-    ['mcp__other__only', 'web_search'],
+    [...effectiveDisabledTools(
+      config,
+      { preset: 'custom-preset', ...overrides },
+      KNOWN,
+    )],
+    ['web_search'],
   )
-  applyToggle(session, new Set(['mcp__other__only']), true)
-  assert.deepEqual([...effectiveDisabledTools(config, session, KNOWN)], ['web_search'])
+
+  const lastWins = replayOperations([
+    { action: 'disable', names: ['bash'] },
+    { action: 'enable', names: ['bash'] },
+  ], KNOWN)
+  assert.deepEqual([...lastWins.enabledTools], ['bash'])
+  assert.equal(lastWins.disabledTools.size, 0)
+})
+
+test('replayOperations ignores names that no longer exist', () => {
+  const overrides = replayOperations([
+    { action: 'disable', names: ['gone_tool', 'group_gone'] },
+    { action: 'enable', names: ['bash'] },
+  ], KNOWN)
+  assert.equal(overrides.disabledTools.size, 0)
+  assert.deepEqual([...overrides.enabledTools], ['bash'])
+})
+
+test('parseGateCommand splits actions, spaces and commas', () => {
+  assert.deepEqual(parseGateCommand(' disable web, bash '), { action: 'disable', names: ['web', 'bash'] })
+  assert.deepEqual(parseGateCommand(''), { action: 'list', names: [] })
+  assert.deepEqual(parseGateCommand(undefined), { action: 'list', names: [] })
+})
+
+test('applyGateCommandEvent folds only tool-gate commands and reset clears ops', () => {
+  const empty = { ops: [] }
+  const disabled = applyGateCommandEvent(empty, {
+    type: 'command/run',
+    data: { commandId: 'c1', name: 'tool-gate', args: 'disable web' },
+  })
+  assert.deepEqual(disabled.ops, [{ commandId: 'c1', action: 'disable', names: ['web'] }])
+
+  const unrelated = applyGateCommandEvent(disabled, {
+    type: 'command/run',
+    data: { commandId: 'c2', name: 'permission', args: 'services' },
+  })
+  assert.equal(unrelated, disabled)
+
+  const listed = applyGateCommandEvent(disabled, {
+    type: 'command/run',
+    data: { commandId: 'c3', name: 'tool-gate', args: 'list' },
+  })
+  assert.equal(listed, disabled)
+
+  const failed = applyGateCommandEvent(disabled, {
+    type: 'command/done',
+    data: { commandId: 'c1', kind: 'error', text: 'unknown tool' },
+  })
+  assert.deepEqual(failed.ops, [])
+
+  const failedMiss = applyGateCommandEvent(disabled, {
+    type: 'command/done',
+    data: { commandId: 'other', kind: 'error', text: 'unknown tool' },
+  })
+  assert.equal(failedMiss, disabled)
+
+  const reset = applyGateCommandEvent(disabled, {
+    type: 'command/run',
+    data: { commandId: 'c4', name: 'tool-gate', args: 'reset' },
+  })
+  assert.deepEqual(reset.ops, [])
 })
 
 test('resolveSelectors accepts auto groups and tools and rejects unknown names', () => {
