@@ -30,30 +30,28 @@ const KNOWN = new Set([
 ])
 
 const config = normalizeConfig({
-  disabledByDefault: ['web', 'global_todo_add'],
-  permissionPresets: {
-    'custom-preset': { enable: ['web'], disable: ['mcp__other__only'] },
+  disable: ['web', 'global_todo_add'],
+  // An entry in the same level's `enable` wins over that level's `disable`.
+  enable: ['global_todo_add'],
+  presets: {
+    'custom-preset': { disable: ['mcp__other__only'], enable: [] },
   },
 })
 
-const state = () => ({
-  preset: null,
-  enabledTools: new Set(),
-  disabledTools: new Set(),
-})
-
 test('normalizeConfig keeps only user-supplied lists', () => {
-  assert.deepEqual(config.disabledByDefault, ['web', 'global_todo_add'])
-  assert.deepEqual([...config.presetOverrides.keys()], ['custom-preset'])
-  assert.deepEqual(config.presetOverrides.get('custom-preset').enable, ['web'])
-  assert.deepEqual(config.presetOverrides.get('custom-preset').disable, ['mcp__other__only'])
+  assert.deepEqual(config.disable, ['web', 'global_todo_add'])
+  assert.deepEqual(config.enable, ['global_todo_add'])
+  assert.deepEqual([...config.presets.keys()], ['custom-preset'])
+  assert.deepEqual(config.presets.get('custom-preset').enable, [])
+  assert.deepEqual(config.presets.get('custom-preset').disable, ['mcp__other__only'])
 })
 
 test('normalizeConfig tolerates missing and malformed fields', () => {
   for (const raw of [undefined, null, [], 'text', 42]) {
     const normalized = normalizeConfig(raw)
-    assert.deepEqual(normalized.disabledByDefault, [])
-    assert.equal(normalized.presetOverrides.size, 0)
+    assert.deepEqual(normalized.disable, [])
+    assert.deepEqual(normalized.enable, [])
+    assert.equal(normalized.presets.size, 0)
   }
 })
 
@@ -92,25 +90,35 @@ test('expandNames expands auto groups and keeps individual tools', () => {
   )
 })
 
-test('baseDisabledTools starts from the profile defaults', () => {
+test('top-level disable is the base, and top-level enable is its exception', () => {
   assert.deepEqual(
     [...baseDisabledTools(config, null, KNOWN)].sort(),
-    ['global_todo_add', 'web_fetch', 'web_search'],
+    ['web_fetch', 'web_search'],
   )
 })
 
-test('a permission preset enables and disables over the defaults', () => {
+test('a preset can disable and enable over the top-level base', () => {
   assert.deepEqual(
     [...baseDisabledTools(config, 'custom-preset', KNOWN)].sort(),
-    ['global_todo_add', 'mcp__other__only'],
+    ['mcp__other__only', 'web_fetch', 'web_search'],
+  )
+})
+
+test('preset enable wins over preset disable for the same tool', () => {
+  const both = normalizeConfig({
+    disable: ['web'],
+    presets: { custom: { disable: ['web_search', 'bash'], enable: ['web_search'] } },
+  })
+  assert.deepEqual(
+    [...baseDisabledTools(both, 'custom', KNOWN)].sort(),
+    ['bash', 'web_fetch'],
   )
 })
 
 test('durable operations replay in order, with the latest action winning', () => {
   const operations = [
-    { action: 'enable', names: ['global_todo_add'] },
-    { action: 'disable', names: ['web_search'] },
-    { action: 'enable', names: ['mcp__other__only'] },
+    { action: 'enable', names: ['web'] },
+    { action: 'disable', names: ['bash'] },
   ]
   const overrides = replayOperations(operations, KNOWN)
   assert.deepEqual(
@@ -118,8 +126,8 @@ test('durable operations replay in order, with the latest action winning', () =>
       config,
       { preset: 'custom-preset', ...overrides },
       KNOWN,
-    )],
-    ['web_search'],
+    )].sort(),
+    ['bash', 'mcp__other__only'],
   )
 
   const lastWins = replayOperations([

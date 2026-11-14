@@ -10,8 +10,8 @@ Installing it changes nothing until you configure it.
 
 ## What it does
 
-- **Configured defaults** — tools or auto-group names listed in
-  `disabledByDefault` are hidden from every new session.
+- **Configured defaults** — tools or auto-group names listed in `disable` are
+  hidden from every new session; `enable` is that level's exception list.
 - **Per-session toggles** — `/tool-gate` changes the calling session only.
   `enable`, `disable` and `reset` never affect other sessions, and a new session
   starts from the configured defaults again. Toggles are durable for the
@@ -114,12 +114,18 @@ the bundle inserted:
 ```yaml
 - id: tool-gate
   config:
-    disabledByDefault:
+    # Hidden in every session.
+    disable:
       - mcp               # auto group (all MCP tools)
       - web               # auto group
       - read              # individual tool
-    permissionPresets:
+    # Exceptions to this level's disable list.
+    enable:
+      - web_search
+    # Overrides for one permission preset, applied over the top-level lists.
+    presets:
       services:
+        disable: []
         enable:
           - web
 ```
@@ -138,15 +144,27 @@ for your deployment.
 
 | Field | Default | Meaning |
 |---|---|---|
-| `disabledByDefault` | `[]` | Auto-group names or bare tool names hidden from every session until changed. |
-| `permissionPresets` | `{}` | Map of permission-preset name → `{ enable?: string[], disable?: string[] }`, applied over the defaults while that preset is selected. |
+| `disable` | `[]` | Auto-group names or bare tool names hidden by default. |
+| `enable` | `[]` | Exceptions at the same level: each name is removed from that level's `disable` set. |
+| `presets` | `{}` | Map of permission-preset name → `{ disable?: string[], enable?: string[] }`, applied over the top-level lists while that preset is selected. |
 
-`enable` removes names from the default hidden set; `disable` adds to it. A
-session's own `/tool-gate` calls layer on top of both. Values in all three lists
-accept auto-group names or individual tool names.
+Precedence is:
 
-An empty or omitted field means “hide nothing” or “no preset exceptions”. The
-gate is inert with an empty config.
+```
+top-level disable
+→ top-level enable      (exception)
+→ preset disable
+→ preset enable         (exception)
+→ this session's /tool-gate overrides
+```
+
+So a preset can hide something top-level `enable` allowed, or reveal something
+top-level `disable` hid. Within one level, `enable` wins over `disable`; the
+later level wins over the earlier one. Values everywhere accept auto-group
+names or individual tool names.
+
+An empty or omitted field means “hide nothing”, “no exceptions”, or “no preset
+overrides”. The gate is inert with an empty config.
 
 ### Steps
 
@@ -159,7 +177,7 @@ gate is inert with an empty config.
 
 ## Permission presets
 
-`permissionPresets` keys must name presets that exist in the profile's
+`presets` keys must name presets that exist in the profile's
 `permission.presets` table. A bundle patch cannot add or change that table
 safely: profile patches outrank bundle patches, and rewriting a shipped row
 makes an install replace behavior instead of adding a plugin. To make
@@ -219,7 +237,7 @@ command. `/tool-gate reset` clears the operation list for that session.
 - Renaming a tool or group in configuration while a session has an explicit
   override leaves that override keyed to the old name until `reset`.
 - `custom` is the Harness's derived "not a preset" value and cannot be selected;
-  `permissionPresets` keys must name configured presets.
+  `presets` keys must name configured presets.
 - `run_code` is the PTC transport name and cannot be gated by
   `ctx.tools.restrict()`; gate its end-capability tools instead.
 
