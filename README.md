@@ -138,6 +138,9 @@ re-applies that preset's `enable`/`disable` exceptions for the session.
   tools.
 - Renaming a tool or group in configuration while a session has an explicit
   override leaves that override keyed to the old name until `reset`.
+- `custom` is the Harness's derived "not a preset" value and cannot be selected;
+  `permissionPresets` keys must name configured presets (for example `locked`,
+  `compute`, or a `custom-preset` entry you add).
 
 ## Development
 
