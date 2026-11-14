@@ -31,8 +31,6 @@ const KNOWN = new Set([
 
 const config = normalizeConfig({
   disable: ['web', 'global_todo_add'],
-  // An entry in the same level's `enable` wins over that level's `disable`.
-  enable: ['global_todo_add'],
   presets: {
     'custom-preset': { disable: ['mcp__other__only'], enable: [] },
   },
@@ -40,7 +38,6 @@ const config = normalizeConfig({
 
 test('normalizeConfig keeps only user-supplied lists', () => {
   assert.deepEqual(config.disable, ['web', 'global_todo_add'])
-  assert.deepEqual(config.enable, ['global_todo_add'])
   assert.deepEqual([...config.presets.keys()], ['custom-preset'])
   assert.deepEqual(config.presets.get('custom-preset').enable, [])
   assert.deepEqual(config.presets.get('custom-preset').disable, ['mcp__other__only'])
@@ -50,7 +47,6 @@ test('normalizeConfig tolerates missing and malformed fields', () => {
   for (const raw of [undefined, null, [], 'text', 42]) {
     const normalized = normalizeConfig(raw)
     assert.deepEqual(normalized.disable, [])
-    assert.deepEqual(normalized.enable, [])
     assert.equal(normalized.presets.size, 0)
   }
 })
@@ -90,17 +86,17 @@ test('expandNames expands auto groups and keeps individual tools', () => {
   )
 })
 
-test('top-level disable is the base, and top-level enable is its exception', () => {
+test('top-level disable is the base', () => {
   assert.deepEqual(
     [...baseDisabledTools(config, null, KNOWN)].sort(),
-    ['web_fetch', 'web_search'],
+    ['global_todo_add', 'web_fetch', 'web_search'],
   )
 })
 
 test('a preset can disable and enable over the top-level base', () => {
   assert.deepEqual(
     [...baseDisabledTools(config, 'custom-preset', KNOWN)].sort(),
-    ['mcp__other__only', 'web_fetch', 'web_search'],
+    ['global_todo_add', 'mcp__other__only', 'web_fetch', 'web_search'],
   )
 })
 
@@ -127,7 +123,7 @@ test('durable operations replay in order, with the latest action winning', () =>
       { preset: 'custom-preset', ...overrides },
       KNOWN,
     )].sort(),
-    ['bash', 'mcp__other__only'],
+    ['bash', 'global_todo_add', 'mcp__other__only'],
   )
 
   const lastWins = replayOperations([
