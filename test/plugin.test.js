@@ -66,12 +66,8 @@ function harness(config, currentPreset = () => 'locked') {
 }
 
 const CONFIG = {
-  plugins: {
-    shell: { title: 'Shell', tools: ['bash'] },
-    browser: { title: 'Web browsing', tools: ['web_search', 'web_fetch'] },
-  },
-  disabledByDefault: ['browser'],
-  permissionPresets: { 'custom-preset': { enable: ['browser'] } },
+  disabledByDefault: ['web'],
+  permissionPresets: { 'custom-preset': { enable: ['web'] } },
 }
 
 const run = (gate, rawInput) => gate.command.handler({ agent: gate.agent, rawInput })
@@ -90,8 +86,7 @@ test('bare invocation lists groups and hidden tools', () => {
   assert.equal(result.kind, 'success')
   assert.match(result.text, /2 hidden/)
   assert.match(result.text, /permission preset: locked/)
-  assert.match(result.text, /browser \(Web browsing\): off/)
-  assert.match(result.text, /shell \(Shell\): on/)
+  assert.match(result.text, /web: off/)
 })
 
 test('disable and enable change only this session', () => {
@@ -109,7 +104,7 @@ test('disable and enable change only this session', () => {
 
 test('reset drops session overrides and restores the configured defaults', () => {
   const gate = harness(CONFIG)
-  run(gate, 'enable browser')
+  run(gate, 'enable web')
   assert.deepEqual([...gate.hidden], [])
 
   const result = run(gate, 'reset')
@@ -134,7 +129,7 @@ test('unknown names and actions fail with a human-readable error', () => {
   const gate = harness(CONFIG)
   const unknown = run(gate, 'disable nope')
   assert.equal(unknown.kind, 'error')
-  assert.match(unknown.text, /unknown plugin group or tool/)
+  assert.match(unknown.text, /unknown tool or auto group/)
 
   const badAction = run(gate, 'frobnicate')
   assert.equal(badAction.kind, 'error')

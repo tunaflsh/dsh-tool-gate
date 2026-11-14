@@ -5,12 +5,12 @@ capabilities from one agent session and **adds no model-facing tool**: the model
 only sees the resulting tool schemas. You control the gate with the
 `/tool-gate` command and the plugin configuration.
 
-The bundle ships with **no defaults** — no groups, no hidden tools, no preset
-exceptions. Installing it changes nothing until you configure it.
+The bundle ships with **no defaults** — no hidden tools, no preset exceptions.
+Installing it changes nothing until you configure it.
 
 ## What it does
 
-- **Configured defaults** — tools (or named plugin groups) listed in
+- **Configured defaults** — tools or auto-group names listed in
   `disabledByDefault` are hidden from every new session.
 - **Per-session toggles** — `/tool-gate` changes the calling session only.
   `enable`, `disable` and `reset` never affect other sessions, and a new session
@@ -28,24 +28,47 @@ context. It does not unload plugin packages or edit the profile: schema
 presentation, lookup and execution stay aligned, and a disabled tool is absent
 from the model's tool set.
 
+## Groups
+
+There is no group configuration. Groups are derived from the current tool names:
+
+- `mcp__<server>__<tool>` → `mcp:<server>` (for example
+  `mcp__cua-driver__click` → `mcp:cua-driver`). A server group exists even with
+  one tool.
+- Other tools → one group per first-`_`-segment bucket, named by the bucket's
+  longest common prefix: `nb_add_cell`/`nb_kernel_list`/`nb_run_cell` → `nb`,
+  `global_todo_add`/`global_todo_list` → `global_todo`,
+  `web_search`/`web_fetch` → `web`. A bucket never nests, so a group covers its
+  whole bucket. A bucket with one tool (`bash`, `todo_write`) stays individual,
+  and a bucket whose name would collide with a real tool (`read_*` versus the
+  `read` tool) stays individual.
+
+Run `/tool-gate list` to see the derived groups, or `/tool-gate tools` to see
+every tool name. **Individual tools always work**, with or without a group:
+`/tool-gate disable web_search` is valid even though `web_search` is in `web`.
+
+Auto-groups are a namespace convenience, not exact plugin ownership: the
+Harness tool registry does not expose which plugin registered a tool. In
+practice namespaces mirror plugins, and individual names cover the rest.
+
 ## Use
 
 ```
 /tool-gate
 /tool-gate list
 /tool-gate tools
-/tool-gate disable browser
+/tool-gate disable web
 /tool-gate disable web_search
-/tool-gate enable browser
+/tool-gate disable mcp:cua-driver, read
+/tool-gate enable web
 /tool-gate reset
 ```
 
-- Bare `/tool-gate` is the same as `list`: it shows the configured groups, the
+- Bare `/tool-gate` is the same as `list`: it shows the derived groups, the
   effectively hidden tools, the current permission preset and this session's
   overrides.
-- `/tool-gate tools` lists every tool name this session can gate. Use it to find
-  names for `disabledByDefault`.
-- `names` accepts configured plugin-group names and individual tool names.
+- `names` accepts auto-group names and individual tool names, separated by
+  spaces or commas.
 - `/tool-gate help` prints the usage block.
 - The command is human-only: the agent has no tool that can call it, and the
   command text is not added to the model transcript.
@@ -89,19 +112,14 @@ the bundle inserted:
 ```yaml
 - id: tool-gate
   config:
-    plugins:
-      browser:
-        title: Web browsing
-        description: Search the web and fetch pages.
-        tools:
-          - web_search
-          - web_fetch
     disabledByDefault:
-      - browser
+      - mcp:cua-driver    # auto group
+      - web               # auto group
+      - read              # individual tool
     permissionPresets:
-      custom-preset:
+      services:
         enable:
-          - browser
+          - web
 ```
 
 Why the profile patch? Loader layers are applied in order: bundle patches first,
@@ -118,22 +136,21 @@ for your deployment.
 
 | Field | Default | Meaning |
 |---|---|---|
-| `plugins` | `{}` | Map of plugin group name → `{ title?, description?, tools: string[] }`. Groups are the names `/tool-gate` toggles. |
-| `disabledByDefault` | `[]` | Plugin group names or bare tool names hidden from every session until changed. |
+| `disabledByDefault` | `[]` | Auto-group names or bare tool names hidden from every session until changed. |
 | `permissionPresets` | `{}` | Map of permission-preset name → `{ enable?: string[], disable?: string[] }`, applied over the defaults while that preset is selected. |
 
 `enable` removes names from the default hidden set; `disable` adds to it. A
-session's own `/tool-gate` calls layer on top of both.
+session's own `/tool-gate` calls layer on top of both. Values in all three lists
+accept auto-group names or individual tool names.
 
-An empty or omitted field means “no groups”, “hide nothing”, or “no preset
-exceptions”. The gate is inert with an empty config.
+An empty or omitted field means “hide nothing” or “no preset exceptions”. The
+gate is inert with an empty config.
 
 ### Steps
 
 1. Run `/tool-gate tools` in the session whose tools you want to gate; note the
    exact names (for example `web_search`, `bash`).
-2. Optionally group related tools under `plugins`, so you can toggle them with
-   one short name.
+2. Run `/tool-gate list` to see the derived group names.
 3. Add the `- id: tool-gate` row to the profile's `cordis.patch.yml`.
 4. Save, then restart DeepSeek Harness (or the plugin) to compose the new
    config. Run `/tool-gate list` to confirm.
@@ -174,11 +191,13 @@ re-applies that preset's `enable`/`disable` exceptions for the session.
 - Tools registered in the agent's own scope are exempt from
   `ctx.tools.restrict()` by Harness design; gate inherited (global and preset)
   tools.
+- Auto groups are namespace-derived, not a registry-backed plugin ownership
+  record. Two plugins that share a prefix share a group; a tool with no shared
+  prefix has no group. Individual tool names are always exact.
 - Renaming a tool or group in configuration while a session has an explicit
   override leaves that override keyed to the old name until `reset`.
 - `custom` is the Harness's derived "not a preset" value and cannot be selected;
-  `permissionPresets` keys must name configured presets (for example `locked`,
-  `compute`, or a `custom-preset` entry you add).
+  `permissionPresets` keys must name configured presets.
 - `run_code` is the PTC transport name and cannot be gated by
   `ctx.tools.restrict()`; gate its end-capability tools instead.
 
