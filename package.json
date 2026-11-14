@@ -2,7 +2,7 @@
   "name": "dsh-tool-gate",
   "version": "0.1.0",
   "private": true,
-  "description": "Per-session tool gate for DeepSeek Harness: hide plugin capabilities by default and toggle them for one agent session, with permission-preset exceptions.",
+  "description": "Human-controlled per-session tool gate for DeepSeek Harness: hide plugin capabilities by default and change them with the model-invisible /tool-gate command, with permission-preset exceptions.",
   "type": "module",
   "license": "MIT",
   "exports": {

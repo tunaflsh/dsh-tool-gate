@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Tool gate",
-    "description": "Hide plugin capabilities per agent session and toggle them back with the tool_gate tool. Profile defaults decide which tools start hidden; a permission preset such as custom-preset can enable configured plugins over those defaults."
+    "description": "Hide plugin capabilities per agent session without giving the model a control. Set defaults and permission-preset exceptions in the plugin config, then change the current session with the human-only /tool-gate command; the model only sees the resulting tool schemas."
   }
 }

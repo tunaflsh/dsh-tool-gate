@@ -1,27 +1,48 @@
 # dsh-tool-gate
 
-Per-session tool gate for DeepSeek Harness. It hides plugin capabilities from one
-agent session without touching the profile composition, and exposes a
-model-facing `tool_gate` tool so the session can toggle them back.
+Human-controlled, per-session tool gate for DeepSeek Harness. It hides plugin
+capabilities from one agent session and **adds no model-facing tool**: the model
+only sees the resulting tool schemas. You control the gate with the
+`/tool-gate` command and the plugin configuration.
 
 ## What it does
 
 - **Defaults** — tools (or named plugin groups) listed in `disabledByDefault`
   are hidden from every new session.
-- **Per-session toggles** — the `tool_gate` tool lists groups and changes the
-  calling session only. `enable`, `disable` and `reset` never affect other
-  sessions, and a new session starts from the configured defaults again.
+- **Per-session toggles** — `/tool-gate` changes the calling session only.
+  `enable`, `disable` and `reset` never affect other sessions, and a new session
+  starts from the configured defaults again.
 - **Permission-preset exceptions** — a configured preset such as
   `custom-preset` can enable plugins over the defaults. Selecting it with
-  `/permission custom-preset` re-applies the gate for that session, so the
-  preset's exceptions take effect immediately.
-- **Always available** — `tool_gate` itself is never hidden, so a session can
-  always undo a toggle.
+  `/permission custom-preset` re-applies the gate for that session.
+- **Model transparency** — there is no `tool_gate` tool and no system-prompt
+  section. The command runtime executes `/tool-gate` against the receiving agent
+  without sending it to the model. The model simply stops or starts seeing the
+  affected tool schemas.
 
 The gate uses the Harness's own `ctx.tools.restrict()` on each agent's scoped
 context. It does not unload plugin packages or edit the profile: schema
 presentation, lookup and execution stay aligned, and a disabled tool is absent
 from the model's tool set.
+
+## Use
+
+```
+/tool-gate
+/tool-gate list
+/tool-gate disable browser
+/tool-gate disable web_search
+/tool-gate enable browser
+/tool-gate reset
+```
+
+- Bare `/tool-gate` is the same as `list`: it shows the configured groups, the
+  effectively hidden tools, the current permission preset and this session's
+  overrides.
+- `names` accepts configured plugin-group names and individual tool names.
+- `/tool-gate help` prints the usage block.
+- The command is human-only: the agent has no tool that can call it, and the
+  command text is not added to the model transcript.
 
 ## Install
 
@@ -46,19 +67,6 @@ installing:
 
 This checkout is linked (not copied), so later edits to `lib/` and the patch
 need only a plugin reload or restart, never another `install_bundle` call.
-
-## Use
-
-```
-tool_gate({ action: "list" })
-tool_gate({ action: "disable", names: ["browser"] })
-tool_gate({ action: "enable", names: ["web_search"] })
-tool_gate({ action: "reset" })
-```
-
-`names` accepts the plugin group names shown by `list` as well as individual
-tool names. `list` also reports the current permission preset, the effective
-hidden tools, and any configured tool that is not present in the session.
 
 ## Configuration
 
@@ -95,12 +103,14 @@ so restate every field you keep:
 
 | Field | Default | Meaning |
 |---|---|---|
-| `plugins` | `{}` | Map of plugin group name → `{ title?, description?, tools: string[] }`. Groups are what the tool toggles by name. |
+| `plugins` | `{}` | Map of plugin group name → `{ title?, description?, tools: string[] }`. Groups are the names `/tool-gate` toggles. |
 | `disabledByDefault` | `[]` | Plugin group names or bare tool names hidden from every session until changed. |
 | `permissionPresets` | `{}` | Map of permission-preset name → `{ enable?: string[], disable?: string[] }`, applied over the defaults while that preset is selected. |
 
 `enable` removes names from the default hidden set; `disable` adds to it. A
-session's own `tool_gate` calls layer on top of both.
+session's own `/tool-gate` calls layer on top of both.
+
+## Permission presets
 
 `permissionPresets` keys must name presets that exist in the profile's
 `permission.presets` table. A bundle patch cannot add or change that table
@@ -149,5 +159,5 @@ node --test
 node --check lib/index.js
 ```
 
-`lib/gate.js` is pure policy logic; `lib/index.js` is the Cordis plugin and tool
-definition.
+`lib/gate.js` is pure policy logic; `lib/index.js` is the Cordis plugin and the
+`/tool-gate` command handler.

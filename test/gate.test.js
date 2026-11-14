@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import {
-  GATE_TOOL_NAME,
   applyToggle,
   baseDisabledTools,
   describeGroups,
@@ -70,12 +69,6 @@ test('session toggles layer over defaults and preset exceptions', () => {
   assert.deepEqual([...effectiveDisabledTools(config, session)], ['web_search'])
 })
 
-test('the gate tool is never hidden', () => {
-  const session = state()
-  session.disabledTools.add(GATE_TOOL_NAME)
-  assert.equal(effectiveDisabledTools(config, session).has(GATE_TOOL_NAME), false)
-})
-
 test('resolveSelectors accepts groups and tools and rejects unknown names', () => {
   const known = new Set(['web_search', 'web_fetch', 'bash', 'cua_click'])
   const selectors = resolveSelectors(config, ['browser', 'bash'], known)
@@ -84,7 +77,6 @@ test('resolveSelectors accepts groups and tools and rejects unknown names', () =
   assert.deepEqual([...selectors.targets], ['web_search', 'web_fetch', 'bash'])
 
   assert.throws(() => resolveSelectors(config, ['nope'], known), /unknown plugin group or tool/)
-  assert.throws(() => resolveSelectors(config, [GATE_TOOL_NAME], known), /always available/)
 })
 
 test('describeGroups reports on, off, partial and unavailable states', () => {

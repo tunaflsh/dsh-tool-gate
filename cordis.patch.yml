@@ -6,7 +6,7 @@
 # behavior instead of merely adding a plugin.
 #
 # Plugin groups are the toggles a session sees. A bare tool name is also
-# accepted in these lists and by the tool itself.
+# accepted in these lists and by the `/tool-gate` command.
 - insert:
     - id: tool-gate
       name: dsh-tool-gate
