@@ -17,8 +17,8 @@ Installing it changes nothing until you configure it.
   starts from the configured defaults again. Toggles are durable for the
   session: they survive resume, restart, and fork.
 - **Permission-preset exceptions** — a configured preset name (for example
-  `custom-preset`) can enable or disable tools over the defaults. Selecting it
-  with `/permission custom-preset` re-applies the gate for that session.
+  `custom-preset`) can reveal tools hidden by the defaults. Selecting it with
+  `/permission custom-preset` re-applies the gate for that session.
 - **Model transparency** — there is no `tool_gate` tool and no system-prompt
   section. The command runtime executes `/tool-gate` against the receiving agent
   without sending it to the model. The model simply stops or starts seeing the
@@ -119,10 +119,9 @@ the bundle inserted:
       - mcp               # auto group (all MCP tools)
       - web               # auto group
       - read              # individual tool
-    # Overrides for one permission preset, applied over the top-level list.
+    # Exceptions for one permission preset, applied over the top-level list.
     presets:
       services:
-        disable: []
         enable:
           - web
 ```
@@ -142,21 +141,20 @@ for your deployment.
 | Field | Default | Meaning |
 |---|---|---|
 | `disable` | `[]` | Auto-group names or bare tool names hidden by default. |
-| `presets` | `{}` | Map of permission-preset name → `{ disable?: string[], enable?: string[] }`, applied over the top-level `disable` list while that preset is selected. |
+| `presets` | `{}` | Map of permission-preset name → `{ enable?: string[] }`. While that preset is selected, its names are removed from the top-level `disable` set; a preset cannot hide more tools. |
 
 Precedence is:
 
 ```
 top-level disable
-→ preset disable
 → preset enable         (exception)
 → this session's /tool-gate overrides
 ```
 
-A preset can hide more tools or reveal tools that the top-level `disable` list
-hid. Within a preset, `enable` wins over `disable`; the session's own
-`/tool-gate` overrides win over the configuration. Values everywhere accept
-auto-group names or individual tool names.
+A preset can only reveal tools that the top-level `disable` list hid; it cannot
+add more hidden tools. The session's own `/tool-gate` overrides win over the
+configuration. Values everywhere accept auto-group names or individual tool
+names.
 
 An empty or omitted field means “hide nothing” or “no preset overrides”. The
 gate is inert with an empty config.

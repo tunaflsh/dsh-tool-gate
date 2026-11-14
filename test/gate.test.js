@@ -32,15 +32,15 @@ const KNOWN = new Set([
 const config = normalizeConfig({
   disable: ['web', 'global_todo_add'],
   presets: {
-    'custom-preset': { disable: ['mcp__other__only'], enable: [] },
+    'custom-preset': { enable: ['web'] },
   },
 })
 
 test('normalizeConfig keeps only user-supplied lists', () => {
   assert.deepEqual(config.disable, ['web', 'global_todo_add'])
   assert.deepEqual([...config.presets.keys()], ['custom-preset'])
-  assert.deepEqual(config.presets.get('custom-preset').enable, [])
-  assert.deepEqual(config.presets.get('custom-preset').disable, ['mcp__other__only'])
+  assert.deepEqual(config.presets.get('custom-preset').enable, ['web'])
+  assert.equal('disable' in config.presets.get('custom-preset'), false)
 })
 
 test('normalizeConfig tolerates missing and malformed fields', () => {
@@ -93,21 +93,10 @@ test('top-level disable is the base', () => {
   )
 })
 
-test('a preset can disable and enable over the top-level base', () => {
+test('a preset enable removes tools from the top-level base', () => {
   assert.deepEqual(
     [...baseDisabledTools(config, 'custom-preset', KNOWN)].sort(),
-    ['global_todo_add', 'mcp__other__only', 'web_fetch', 'web_search'],
-  )
-})
-
-test('preset enable wins over preset disable for the same tool', () => {
-  const both = normalizeConfig({
-    disable: ['web'],
-    presets: { custom: { disable: ['web_search', 'bash'], enable: ['web_search'] } },
-  })
-  assert.deepEqual(
-    [...baseDisabledTools(both, 'custom', KNOWN)].sort(),
-    ['bash', 'web_fetch'],
+    ['global_todo_add'],
   )
 })
 
@@ -123,7 +112,7 @@ test('durable operations replay in order, with the latest action winning', () =>
       { preset: 'custom-preset', ...overrides },
       KNOWN,
     )].sort(),
-    ['bash', 'global_todo_add', 'mcp__other__only'],
+    ['bash', 'global_todo_add'],
   )
 
   const lastWins = replayOperations([
