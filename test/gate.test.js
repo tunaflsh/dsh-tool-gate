@@ -32,15 +32,14 @@ const KNOWN = new Set([
 const config = normalizeConfig({
   disable: ['web', 'global_todo_add'],
   presets: {
-    'custom-preset': { enable: ['web'] },
+    'custom-preset': ['web'],
   },
 })
 
 test('normalizeConfig keeps only user-supplied lists', () => {
   assert.deepEqual(config.disable, ['web', 'global_todo_add'])
   assert.deepEqual([...config.presets.keys()], ['custom-preset'])
-  assert.deepEqual(config.presets.get('custom-preset').enable, ['web'])
-  assert.equal('disable' in config.presets.get('custom-preset'), false)
+  assert.deepEqual(config.presets.get('custom-preset'), ['web'])
 })
 
 test('normalizeConfig tolerates missing and malformed fields', () => {

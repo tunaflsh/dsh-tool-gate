@@ -96,7 +96,7 @@ async function harness(config, currentPreset = () => 'locked', initialEvents = [
 
 const CONFIG = {
   disable: ['web'],
-  presets: { 'custom-preset': { enable: ['web'] } },
+  presets: { 'custom-preset': ['web'] },
 }
 
 test('registers a human command and applies defaults to a live agent', async () => {

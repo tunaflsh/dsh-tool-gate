@@ -122,8 +122,8 @@ the bundle inserted:
     # Exceptions for one permission preset, applied over the top-level list.
     presets:
       services:
-        enable:
-          - web
+        - web
+        - web_search
 ```
 
 Why the profile patch? Loader layers are applied in order: bundle patches first,
@@ -141,7 +141,7 @@ for your deployment.
 | Field | Default | Meaning |
 |---|---|---|
 | `disable` | `[]` | Auto-group names or bare tool names hidden by default. |
-| `presets` | `{}` | Map of permission-preset name → `{ enable?: string[] }`. While that preset is selected, its names are removed from the top-level `disable` set; a preset cannot hide more tools. |
+| `presets` | `{}` | Map of permission-preset name → string[] of auto-group/tool names to reveal. While that preset is selected, those names are removed from the top-level `disable` set; a preset cannot hide more tools. |
 
 Precedence is:
 
