@@ -1,0 +1,5 @@
+node_modules/
+*.log
+backups/
+.inspect-*/
+.session-debug.jsonl
