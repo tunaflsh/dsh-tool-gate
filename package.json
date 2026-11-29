@@ -1,6 +1,6 @@
 {
   "name": "dsh-tool-gate",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Human-controlled per-session tool gate for DeepSeek Harness: ships with no defaults, auto-groups tools by namespace, inherits parent access in subagents, and changes per session with the model-invisible /tool-gate command.",
   "type": "module",
