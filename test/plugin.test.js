@@ -20,16 +20,10 @@ async function harness(config, currentPreset = () => 'locked', initialEvents = [
   const events = [...initialEvents]
   let command
 
-  const view = () => ({
-    restrictableNames: new Set(known),
-    visible: new Map([...known].filter(name => !hidden.has(name)).map(name => [name, {}])),
-  })
-
   const agent = {
     session: { id: 'session-1' },
     ctx: {
       tools: {
-        view,
         restrict({ deny }) {
           const added = []
           for (const name of deny) {
@@ -48,7 +42,7 @@ async function harness(config, currentPreset = () => 'locked', initialEvents = [
 
   const ctx = {
     tools: {
-      view,
+      getAll: () => [...known].map(name => ({ name })),
       // The gate must never register a model-facing tool.
       register() { throw new Error('tool-gate must not register a model tool') },
     },

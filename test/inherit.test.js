@@ -19,14 +19,6 @@ async function world() {
   const listeners = new Map()
   let command
 
-  const view = (agent) => {
-    const hidden = hiddenBySession.get(agent.session.id) ?? new Set()
-    return {
-      restrictableNames: new Set(KNOWN),
-      visible: new Map(KNOWN.filter(name => !hidden.has(name)).map(name => [name, {}])),
-    }
-  }
-
   const addAgent = (id, header) => {
     const hidden = new Set()
     hiddenBySession.set(id, hidden)
@@ -36,7 +28,6 @@ async function world() {
       session: { id, header },
       ctx: {
         tools: {
-          view: () => view(agent),
           restrict({ deny }) {
             const added = []
             for (const name of deny) {
@@ -60,7 +51,7 @@ async function world() {
 
   const ctx = {
     tools: {
-      view,
+      getAll: () => KNOWN.map(name => ({ name })),
       register() { throw new Error('tool-gate must not register a model tool') },
     },
     sessionProjections: {
